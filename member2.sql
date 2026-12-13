@@ -2,8 +2,8 @@ CREATE DATABASE IF NOT EXISTS SocioSphere ;
 
 use SocioSphere;
 
-DROP TABLE IF EXISTS REPORT;
 DROP TABLE IF EXISTS Report_log;
+DROP TABLE IF EXISTS REPORT;
 
 
 CREATE TABLE IF NOT EXISTS Report(
@@ -27,10 +27,12 @@ created_at DATETIME NOT NULL DEFAULT (NOW()),
 updated_at DATETIME NOT NULL DEFAULT NOW(),
 resolved_at DATETIME,
 CONSTRAINT chk_anonymity CHECK(
-(is_anonymous=TRUE AND reported_by IS NULL) OR (is_anonymous=FALSE AND reported_by IS NOT NULL)
+(is_anonymous=TRUE AND reported_by IS NULL) 
+OR (is_anonymous=FALSE AND reported_by IS NOT NULL)
 ),
 CONSTRAINT chk_crime_fields CHECK(
-(report_type="CRIME" AND incident_time IS NOT NULL) OR (report_type="ISSUE" AND incident_time IS NULL AND police_ref_no IS NULL)
+(report_type="CRIME" AND incident_time IS NOT NULL) 
+OR (report_type="ISSUE" AND incident_time IS NULL AND police_ref_no IS NULL)
 )
 );
 
@@ -47,7 +49,7 @@ CONSTRAINT fk_log_report FOREIGN KEY (report_id)
  REFERENCES Report(report_id)
 );
 
-DELETE FROM Report where report_id LIKE "*";
+-- DELETE FROM Report where report_id LIKE "*";
 
 
 /*
@@ -60,6 +62,32 @@ VALUES ('CRM-2026-00001','CRIME','GC-101','gc-res-1','Theft','Bike stolen','High
 INSERT INTO Report (report_id, report_type, society_id, reported_by, is_anonymous, category, title, severity)
 VALUES ('ISSUE-102','ISSUE','GC-101','gc-res-1',TRUE,'Drainage','Test','Low');
 */
-select * from Report;
+-- select * from Report;
+
+-- TRIGGER 1 : if someone is chaning rejected/closed status ,this shows error
+DELIMITER #
+CREATE TRIGGER set_report_times 
+Before UPDATE ON Report 
+FOR EACH ROW 
+BEGIN
+if old.status="Closed" or old.status="Rejected" THEN
+SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT ="The Issue/Crime is already closed !";
+END IF;
+SET new.updated_at=NOW();
+if new.status="Resolved" or new.status="Closed" THEN
+SET new.resolved_at=NOW();
+ELSE SET new.resolved_at=NULL;
+END IF;
+
+END #
+
+CREATE TRIGGER protect_log
+Before UPDATE ON Report_Log 
+FOR EACH ROW 
+BEGIN
+SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT="History is Not Editable";
+END #
+
+DELIMITER ;
 
 
