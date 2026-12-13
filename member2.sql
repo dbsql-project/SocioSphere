@@ -33,7 +33,11 @@ OR (is_anonymous=FALSE AND reported_by IS NOT NULL)
 CONSTRAINT chk_crime_fields CHECK(
 (report_type="CRIME" AND incident_time IS NOT NULL) 
 OR (report_type="ISSUE" AND incident_time IS NULL AND police_ref_no IS NULL)
-)
+),
+-- Foreign Key Constraints
+CONSTRAINT fk_report_society FOREIGN KEY (society_id) REFERENCES Societies (society_id),
+CONSTRAINT fk_report_reporter FOREIGN KEY (reported_by) REFERENCES Users(user_id),
+CONSTRAINT fk_report_assignee FOREIGN KEY (assigned_to) REFERENCES Users(user_id)
 );
 
 
@@ -46,7 +50,8 @@ changed_by VARCHAR(30) ,
 note VARCHAR(255),
 changed_at DATETIME NOT NULL DEFAULT now(),
 CONSTRAINT fk_log_report FOREIGN KEY (report_id)
- REFERENCES Report(report_id)
+ REFERENCES Report(report_id),
+CONSTRAINT fk_log_user FOREIGN KEY (changed_by) REFERENCES Users(user_id)
 );
 
 -- DELETE FROM Report where report_id LIKE "*";
