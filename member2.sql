@@ -88,6 +88,88 @@ BEGIN
 SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT="History is Not Editable";
 END #
 
+-- Procedures
+CREATE PROCEDURE file_report(
+    IN p_society_id VARCHAR(20),
+    IN  p_user_id        VARCHAR(30),
+    IN  p_report_type    VARCHAR(10),
+    IN  p_category       VARCHAR(50),
+    IN  p_title          VARCHAR(150),
+    IN  p_description    TEXT,
+    IN  p_location       VARCHAR(150),
+    IN  p_severity       VARCHAR(10),
+    IN  p_is_anonymous   BOOLEAN,
+    IN  p_incident_time  DATETIME,
+    OUT p_report_id      VARCHAR(20)
+)
+BEGIN
+    DECLARE EXIT HANDLER for SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END ;
+
+    REPEAT
+        IF p_report_type = 'ISSUE' THEN
+            SET p_report_id = CONCAT('ISSUE-', FLOOR(1000 + RAND() * 9000));
+        ELSE
+            SET p_report_id = CONCAT('CRM-', YEAR(NOW()), '-',
+                                     FLOOR(10000 + RAND() * 90000));
+        END IF;
+    UNTIL NOT EXISTS (SELECT 1 FROM Report WHERE report_id = p_report_id)
+    END REPEAT;
+
+    
+    IF p_is_anonymous THEN
+        SET p_user_id = NULL;
+    END IF;
+
+    
+    START TRANSACTION;
+
+    INSERT INTO Report (report_id, report_type, society_id, reported_by,
+                        is_anonymous, category, title, description,
+                        location, severity, incident_time)
+    VALUES (p_report_id, p_report_type, p_society_id, p_user_id,
+            p_is_anonymous, p_category, p_title, p_description,
+            p_location, p_severity, p_incident_time);
+
+    INSERT INTO Report_Log (report_id, old_status, new_status,
+                            changed_by, note)
+    VALUES (p_report_id, NULL, 'Open', p_user_id, 'Report filed');
+
+    COMMIT;
+END #
+
+
+CREATE PROCEDURE update_report_status(
+    IN p_report_id VARCHAR(20),
+    IN p_authority_id VARCHAR(30),
+    IN p_new_status VARCHAR(25),
+    IN p_note VARCHAR(255)
+)
+BEGIN
+    if (select count(*) from Report where report_id=p_report_id)<1 THEN
+    SIGNAL SQLSTATE "45000" SET MESSAGE_TEXT="Report does not exist !";
+    END IF ;
+    if (select count(*) from Users where user_id=p_authority_id)<1 THEN
+    SIGNAL SQLSTATE "45000" SET MESSAGE_TEXT="User doesn't exist!";
+    if (select report_type from Report where report_id=p_report_id)="Issue" THEN
+    if  p_new_status NOT IN ("Open","Pending","Pending Dispatch","In Progress","Resolved","Rejected","Closed") THEN
+    SIGNAL SQLSTATE "45000" SET MESSAGE_TEXT="Not Correct Status for Issue Report";
+    END IF ;
+    ELSEIF p_new_status NOT IN ("Open","Pending","Pending Dispatch","In Progress","Resolved","Rejected","Closed");
+    START TRANSACTION;
+    DECLARE old_status varchar(25) DEFAULT (select status from Report where report_id=p_report_id);
+    UPDATE REPORT 
+    set status=p_new_status ,assigned_to=COALESCE(assigned_to,p_authority_id)
+    WHERE report_id=p_report_id;
+
+    INSERT INTO Report_Log(old_status,p_new_status,p_authority_id,p_note);
+
+    COMMIT;
+END #
+
 DELIMITER ;
 
 
