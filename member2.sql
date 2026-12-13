@@ -142,8 +142,6 @@ BEGIN
             p_location, p_severity, p_incident_time);
 
     INSERT INTO Report_Log(report_id,old_status,new_status,changed_by,note)
-    values(report_id, old_status, new_status,
-                            changed_by, note)
     VALUES (p_report_id, NULL, 'Open', p_user_id, 'Report filed');
 
     COMMIT;
