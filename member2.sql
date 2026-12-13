@@ -172,6 +172,7 @@ END #
 
 DELIMITER ;
 
+--Views
 CREATE VIEW open_reports as
 select r.report_id,r.report_type,r.title,r.severity,r.status,u1.name as reporter_name,u2.name as assignee_name, DATEDIFF(NOW(),r.created_at) as days_open
 from
@@ -179,6 +180,12 @@ from
 ORDER BY FIELD(r.severity,"Critical","High","Medium","Low"),
 r.created_at;
 --This field here is used to sort by Column preference
+
+CREATE VIEW report_history as
+select r.report_id ,r.title,r.report_type,l.old_status,l.new_status,l.changed_by,l.note,l.changed_at from
+Report_log l LEFT JOIN REPORT r on 
+l.report_id=r.report_id
+ORDER BY report_id,changed_at;
 
 
 
