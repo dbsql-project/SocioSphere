@@ -54,20 +54,6 @@ CONSTRAINT fk_log_report FOREIGN KEY (report_id)
 CONSTRAINT fk_log_user FOREIGN KEY (changed_by) REFERENCES Users(user_id)
 );
 
--- DELETE FROM Report where report_id LIKE "*";
-
-
-/*
-INSERT INTO Report (report_id, report_type, society_id, reported_by, category, title, severity)
-VALUES ('ISSUE-101','ISSUE','GC-101','gc-res-1','Drainage','Blocked drain','High');
-
-INSERT INTO Report (report_id, report_type, society_id, reported_by, category, title, severity)
-VALUES ('CRM-2026-00001','CRIME','GC-101','gc-res-1','Theft','Bike stolen','High');
-
-INSERT INTO Report (report_id, report_type, society_id, reported_by, is_anonymous, category, title, severity)
-VALUES ('ISSUE-102','ISSUE','GC-101','gc-res-1',TRUE,'Drainage','Test','Low');
-*/
--- select * from Report;
 
 -- TRIGGER 1 : if someone is chaning rejected/closed status ,this shows error
 DELIMITER #
@@ -200,4 +186,130 @@ l.report_id=r.report_id
 ORDER BY report_id,changed_at;
 
 
+
+-- Direct INSERT (7 older reports)
+
+START TRANSACTION;
+
+INSERT INTO Report
+(report_id, report_type, society_id, reported_by, is_anonymous, assigned_to,
+ category, title, description, location, image_URL, severity, status, upvotes,
+ incident_time, police_ref_no, created_at, updated_at, resolved_at)
+VALUES
+('ISSUE-101', 'ISSUE', 'GC-101', 'gc-res-2', FALSE, 'gc-admin-1',
+ 'Maintenance', 'Lift not working in Block A', 'The lift stops between floors and the door does not open.',
+ 'Block A Lift', '/uploads/reports/issue-101.jpg', 'High', 'Resolved', 11,
+ NULL, NULL, '2026-11-27 08:15:00', '2026-12-01 17:30:00', '2026-12-01 17:30:00'),
+
+('ISSUE-102', 'ISSUE', 'SN-202', 'sn-res-1', FALSE, 'sn-admin-1',
+ 'Water Supply', 'Low water pressure in Block B', 'Very low pressure on the third floor every morning.',
+ 'Block B', NULL, 'Medium', 'In Progress', 6,
+ NULL, NULL, '2026-12-04 07:40:00', '2026-12-06 11:00:00', NULL),
+
+('ISSUE-103', 'ISSUE', 'DV-303', 'dv-res-3', FALSE, 'dv-admin-1',
+ 'Electricity', 'Street lights off near Block A', 'Three street lights have been off for a week.',
+ 'Block A Walkway', '/uploads/reports/issue-103.jpg', 'Medium', 'Closed', 9,
+ NULL, NULL, '2026-10-18 20:05:00', '2026-10-25 10:00:00', '2026-10-25 10:00:00'),
+
+('ISSUE-104', 'ISSUE', 'RV-505', 'rv-res-2', FALSE, 'rv-admin-1',
+ 'Parking', 'Request for a reserved parking slot', 'Asking for a personal reserved slot near the gate.',
+ 'Main Gate Parking', NULL, 'Low', 'Rejected', 1,
+ NULL, NULL, '2026-11-09 18:20:00', '2026-11-11 09:30:00', NULL),
+
+('CRM-2026-00001', 'CRIME', 'GC-101', 'gc-res-1', FALSE, 'gc-admin-2',
+ 'Theft', 'Bicycle stolen from parking', 'Red mountain bicycle taken from the parking area overnight.',
+ 'Block B Parking', '/uploads/reports/crm-00001.jpg', 'High', 'Under Investigation', 14,
+ '2026-11-29 23:30:00', 'FIR-GC-2026-0142', '2026-11-30 07:10:00', '2026-12-02 16:45:00', NULL),
+
+('CRM-2026-00002', 'CRIME', 'PP-404', NULL, TRUE, 'pp-admin-1',
+ 'Vandalism', 'Park benches damaged', 'Two benches were broken and the wall was spray painted.',
+ 'Central Park', '/uploads/reports/crm-00002.jpg', 'Medium', 'Resolved', 5,
+ '2026-11-14 22:00:00', NULL, '2026-11-15 06:50:00', '2026-11-20 14:00:00', '2026-11-20 14:00:00'),
+
+('CRM-2026-00003', 'CRIME', 'SL-707', 'sl-res-2', FALSE, NULL,
+ 'Trespassing', 'Unknown person entering Tower 2', 'A stranger followed residents in and roamed the floors.',
+ 'Tower 2 Entrance', NULL, 'High', 'Open', 3,
+ '2026-12-09 21:15:00', NULL, '2026-12-09 21:40:00', '2026-12-09 21:40:00', NULL);
+
+INSERT INTO Report_Log (report_id, old_status, new_status, changed_by, note, changed_at)
+VALUES
+('ISSUE-101', NULL,          'Open',                'gc-res-2',   'Report filed',                       '2026-11-27 08:15:00'),
+('ISSUE-101', 'Open',        'In Progress',         'gc-admin-1', 'Lift technician called',             '2026-11-27 10:00:00'),
+('ISSUE-101', 'In Progress', 'Resolved',            'gc-admin-1', 'Lift repaired and tested',           '2026-12-01 17:30:00'),
+
+('ISSUE-102', NULL,          'Open',                'sn-res-1',   'Report filed',                       '2026-12-04 07:40:00'),
+('ISSUE-102', 'Open',        'In Progress',         'sn-admin-1', 'Plumber checking the supply line',   '2026-12-06 11:00:00'),
+
+('ISSUE-103', NULL,          'Open',                'dv-res-3',   'Report filed',                       '2026-10-18 20:05:00'),
+('ISSUE-103', 'Open',        'In Progress',         'dv-admin-1', 'Electrician assigned',               '2026-10-19 09:30:00'),
+('ISSUE-103', 'In Progress', 'Resolved',            'dv-admin-1', 'Bulbs and wiring replaced',          '2026-10-22 16:00:00'),
+('ISSUE-103', 'Resolved',    'Closed',              'dv-admin-1', 'Confirmed by resident',              '2026-10-25 10:00:00'),
+
+('ISSUE-104', NULL,          'Open',                'rv-res-2',   'Report filed',                       '2026-11-09 18:20:00'),
+('ISSUE-104', 'Open',        'Rejected',            'rv-admin-1', 'Parking slots are not reserved',     '2026-11-11 09:30:00'),
+
+('CRM-2026-00001', NULL,     'Open',                'gc-res-1',   'Report filed',                       '2026-11-30 07:10:00'),
+('CRM-2026-00001', 'Open',   'Under Investigation', 'gc-admin-2', 'FIR registered, checking footage',   '2026-12-02 16:45:00'),
+
+('CRM-2026-00002', NULL,     'Open',                NULL,         'Report filed',                       '2026-11-15 06:50:00'),
+('CRM-2026-00002', 'Open',   'Under Investigation', 'pp-admin-1', 'Guards questioned',                  '2026-11-16 12:00:00'),
+('CRM-2026-00002', 'Under Investigation', 'Resolved', 'pp-admin-1', 'Culprits identified, damage paid', '2026-11-20 14:00:00'),
+
+('CRM-2026-00003', NULL,     'Open',                'sl-res-2',   'Report filed',                       '2026-12-09 21:40:00');
+
+COMMIT;
+
+
+-- ---------------------------------------------------------------------
+-- PART B: Procedures (8 new reports)
+-- file_report(society, user, type, category, title, description,
+--             location, severity, is_anonymous, incident_time, OUT id)
+-- ---------------------------------------------------------------------
+CALL file_report('GC-101', 'gc-res-11', 'ISSUE', 'Drainage', 'Blocked drain near Block A',
+    'Water is collecting near the entrance after washing.', 'Block A Entrance', 'High', FALSE, NULL, @r1);
+
+CALL file_report('GC-101', 'gc-res-5', 'ISSUE', 'Sanitation', 'Garbage not collected',
+    'Bins in Block C have not been emptied for three days.', 'Block C', 'Medium', FALSE, NULL, @r2);
+
+CALL file_report('SN-202', 'sn-res-4', 'ISSUE', 'Security', 'Main gate lock broken',
+    'The gate cannot be locked at night.', 'Main Gate', 'Critical', FALSE, NULL, @r3);
+
+CALL file_report('DV-303', 'dv-res-6', 'ISSUE', 'Water Supply', 'Water tank overflowing',
+    'The overhead tank overflows every evening.', 'Block D Terrace', 'Medium', FALSE, NULL, @r4);
+
+-- anonymous: the user id passed here is discarded by the procedure
+CALL file_report('RV-505', 'rv-res-3', 'ISSUE', 'Noise', 'Loud music late at night',
+    'Music is played past midnight on weekends.', 'Block B', 'Low', TRUE, NULL, @r5);
+
+CALL file_report('NP-808', 'np-res-2', 'CRIME', 'Theft', 'Parcel stolen from doorstep',
+    'A delivered parcel went missing within an hour.', 'House 24', 'Medium', FALSE, '2026-12-11 15:20:00', @r6);
+
+CALL file_report('AV-909', 'av-res-2', 'CRIME', 'Burglary', 'Break-in attempt at Flat 505',
+    'Front door lock was found damaged in the morning.', 'Block A, Flat 505', 'Critical', FALSE, '2026-12-12 02:30:00', @r7);
+
+CALL file_report('GR-606', 'gr-res-1', 'CRIME', 'Harassment', 'Threatening behaviour in parking',
+    'A visitor shouted threats over a parking space.', 'Block C Parking', 'High', TRUE, '2026-12-10 19:00:00', @r8);
+
+-- update_report_status(report_id, authority_id, new_status, note)
+CALL update_report_status(@r1, 'gc-admin-1', 'In Progress',      'Cleaning staff assigned');
+
+CALL update_report_status(@r2, 'gc-admin-2', 'In Progress',      'Contractor informed');
+CALL update_report_status(@r2, 'gc-admin-2', 'Resolved',         'Bins emptied');
+
+CALL update_report_status(@r3, 'sn-admin-2', 'Pending Dispatch', 'Locksmith requested');
+
+CALL update_report_status(@r4, 'dv-admin-2', 'In Progress',      'Float valve being replaced');
+CALL update_report_status(@r4, 'dv-admin-2', 'Resolved',         'Float valve replaced');
+CALL update_report_status(@r4, 'dv-admin-2', 'Closed',           'No overflow since repair');
+
+CALL update_report_status(@r7, 'av-admin-1', 'Under Investigation', 'Police informed');
+
+-- police reference number received for the burglary report
+UPDATE Report SET police_ref_no = 'FIR-AV-2026-0087' WHERE report_id = @r7;
+
+
+-- CHECK THE DATA
+SELECT * FROM Report ORDER BY created_at;
+SELECT * FROM open_reports;
+SELECT * FROM report_history;
 
