@@ -75,11 +75,13 @@ CREATE TRIGGER set_report_times
 Before UPDATE ON Report 
 FOR EACH ROW 
 BEGIN
-if old.status="Closed" or old.status="Rejected" THEN
+if old.status IN ("Closed","Rejected") AND NEW.status<>OLD.status THEN
 SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT ="The Issue/Crime is already closed !";
 END IF;
+
 SET new.updated_at=NOW();
-if new.status="Resolved" or new.status="Closed" THEN
+
+if new.status IN ("Resolved","Closed") THEN
 SET new.resolved_at=NOW();
 ELSE SET new.resolved_at=NULL;
 END IF;
@@ -139,7 +141,8 @@ BEGIN
             p_is_anonymous, p_category, p_title, p_description,
             p_location, p_severity, p_incident_time);
 
-    INSERT INTO Report_Log (report_id, old_status, new_status,
+    INSERT INTO Report_Log(report_id,old_status,new_status,changed_by,note)
+    values(report_id, old_status, new_status,
                             changed_by, note)
     VALUES (p_report_id, NULL, 'Open', p_user_id, 'Report filed');
 
@@ -154,37 +157,43 @@ CREATE PROCEDURE update_report_status(
     IN p_note VARCHAR(255)
 )
 BEGIN
+    DECLARE old_status varchar(25) DEFAULT (select status from Report where report_id=p_report_id);
     if (select count(*) from Report where report_id=p_report_id)<1 THEN
     SIGNAL SQLSTATE "45000" SET MESSAGE_TEXT="Report does not exist !";
     END IF ;
     if (select count(*) from Users where user_id=p_authority_id)<1 THEN
     SIGNAL SQLSTATE "45000" SET MESSAGE_TEXT="User doesn't exist!";
+    END IF;
     if (select report_type from Report where report_id=p_report_id)="Issue" THEN
-    if  p_new_status NOT IN ("Open","Pending","Pending Dispatch","In Progress","Resolved","Rejected","Closed") THEN
-    SIGNAL SQLSTATE "45000" SET MESSAGE_TEXT="Not Correct Status for Issue Report";
-    END IF ;
-    ELSEIF p_new_status NOT IN ("Open","Pending","Pending Dispatch","In Progress","Resolved","Rejected","Closed");
+        if  p_new_status NOT IN ("Open","Pending","Pending Dispatch","In Progress","Resolved","Rejected","Closed") THEN
+        SIGNAL SQLSTATE "45000" SET MESSAGE_TEXT="Not Correct Status for Issue Report";
+        END IF ;
+    ELSEIF p_new_status NOT IN ("Open","Pending","Under Investigation","In Progress","Resolved","Closed") THEN
+    SIGNAL SQLSTATE "45000" SET MESSAGE_TEXT="Incorrect Status for Crime Report";
+    END IF;
     START TRANSACTION;
-    DECLARE old_status varchar(25) DEFAULT (select status from Report where report_id=p_report_id);
+    
     UPDATE REPORT 
     set status=p_new_status ,assigned_to=COALESCE(assigned_to,p_authority_id)
     WHERE report_id=p_report_id;
 
-    INSERT INTO Report_Log(old_status,p_new_status,p_authority_id,p_note);
+    INSERT INTO Report_Log(report_id,old_status,new_status,changed_by,note)
+     values(p_report_id,old_status,p_new_status,p_authority_id,p_note);
 
     COMMIT;
 END #
 
 DELIMITER ;
 
---Views
+-- Views
 CREATE VIEW open_reports as
 select r.report_id,r.report_type,r.title,r.severity,r.status,u1.name as reporter_name,u2.name as assignee_name, DATEDIFF(NOW(),r.created_at) as days_open
 from
 (Report r LEFT JOIN Users u1 on u1.user_id=r.reported_by) LEFT JOIN Users u2 on u2.user_id=r.assigned_to
+WHERE r.status NOT IN ("Resolved","Rejected","Closed")
 ORDER BY FIELD(r.severity,"Critical","High","Medium","Low"),
 r.created_at;
---This field here is used to sort by Column preference
+-- This field here is used to sort by Column preference
 
 CREATE VIEW report_history as
 select r.report_id ,r.title,r.report_type,l.old_status,l.new_status,l.changed_by,l.note,l.changed_at from
